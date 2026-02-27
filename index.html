@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Bolt drip® | Streetwear Store</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Space Grotesk', 'sans-serif'] },
+                    colors: { 'bolt-black': '#000000', 'bolt-light': '#ffffff' }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Space Grotesk', sans-serif !important; background-color: #ffffff; color: #000000; overflow-x: hidden; }
+        @keyframes marquee { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+        .animate-marquee { display: inline-block; white-space: nowrap; animation: marquee 15s linear infinite; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .product-placeholder { background-image: repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(0,0,0,0.03) 10px, rgba(0,0,0,0.03) 20px); background-color: #f4f4f4; }
+        .carousel-item img { height: 50vh; object-fit: cover; }
+        @media (min-width: 768px) { .carousel-item img { height: 75vh; } }
+        .hidden-product { display: none !important; }
+        
+        /* Estilos Ruleta */
+        #wheel {
+            background: conic-gradient(#000 0deg 120deg, #333 120deg 240deg, #666 240deg 360deg);
+            transition: transform 4s cubic-bezier(0.15, 0, 0.15, 1);
+        }
+
+        /* Estilos Outfit Builder */
+        .step-content { display: none; }
+        .step-content.active { display: flex; flex-direction: column; }
+        .outfit-card.selected { border: 4px solid black !important; transform: scale(1.02); }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen relative">
+
+    <div id="outfit-builder" class="fixed inset-0 bg-white z-[200] hidden flex flex-col p-4 md:p-10 overflow-y-auto text-black">
+        <div class="max-w-4xl mx-auto w-full">
+            <div class="flex justify-between items-center mb-8 border-b-4 border-black pb-4">
+                <h2 id="outfit-step-title" class="text-xl md:text-3xl font-black uppercase tracking-tighter">Paso 1: Elegí tu parte de arriba</h2>
+                <button onclick="closeOutfitBuilder()" class="text-4xl font-black">&times;</button>
+            </div>
+
+            <div id="outfit-step-1" class="step-content active">
+                <div class="grid grid-cols-2 md:grid-cols-3 gap-4" id="outfit-remeras-list"></div>
+            </div>
+            <div id="outfit-step-2" class="step-content text-black">
+                <div class="grid grid-cols-2 md:grid-cols-3 gap-4" id="outfit-pantalones-list"></div>
+            </div>
+            <div id="outfit-step-3" class="step-content items-center">
+                <button onclick="skipAccessory()" class="mb-6 underline font-black uppercase text-[10px] tracking-widest">No quiero accesorio, seguir</button>
+                <div class="grid grid-cols-2 md:grid-cols-3 gap-4 w-full" id="outfit-accesorios-list"></div>
+            </div>
+            <div id="outfit-step-4" class="step-content items-center text-center">
+                <h3 class="text-2xl font-black uppercase mb-6">¿Estás conforme con el Drip?</h3>
+                <div id="outfit-summary" class="bg-gray-50 p-6 border-2 border-black w-full max-w-sm mb-8 font-black uppercase text-sm leading-loose"></div>
+                <div class="flex gap-4">
+                    <button onclick="restartOutfit()" class="bg-gray-200 px-6 py-3 font-black uppercase text-[10px]">Reiniciar</button>
+                    <button onclick="finishOutfit()" class="bg-black text-white px-6 py-3 font-black uppercase text-[10px]">Subir al Carrito</button>
+                </div>
+            </div>
+
+            <div class="mt-10 flex justify-end" id="outfit-nav-container">
+                <button id="outfit-next-btn" disabled onclick="nextOutfitStep()" class="bg-black text-white px-10 py-4 font-black uppercase opacity-50 cursor-not-allowed text-xs tracking-widest">Seguir</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="roulette-modal" class="fixed inset-0 bg-black/90 z-[100] hidden flex items-center justify-center p-4">
+        <div class="bg-white p-6 md:p-10 max-w-2xl w-full relative rounded-lg flex flex-col items-center shadow-2xl">
+            <button onclick="closeRoulette()" class="absolute top-4 right-4 text-2xl text-black"><i class="ph ph-x"></i></button>
+            <h2 class="text-2xl font-black uppercase tracking-tighter mb-2 text-center text-black">¡TIMBA BOLT DRIP®!</h2>
+            <p class="text-[10px] font-bold text-gray-400 uppercase mb-6 tracking-widest text-center">Girá y ganá. Solo una vez con tu Gmail.</p>
+            <div class="relative w-64 h-64 mb-6">
+                <div id="wheel" class="w-full h-full rounded-full border-4 border-black relative">
+                    <div class="absolute inset-0 flex items-center justify-center text-white font-black text-[8px] text-center">
+                        <span style="transform: rotate(60deg) translateY(-80px)">5% OFF</span>
+                        <span style="transform: rotate(180deg) translateY(-80px)">10% OFF</span>
+                        <span style="transform: rotate(300deg) translateY(-80px)">ENVÍO GRATIS</span>
+                    </div>
+                </div>
+                <div class="absolute -top-2 left-1/2 -translate-x-1/2 w-0 h-0 border-l-[10px] border-l-transparent border-r-[10px] border-r-transparent border-t-[20px] border-t-red-600 z-10"></div>
+            </div>
+            <div class="w-full space-y-3" id="roulette-form">
+                <input type="email" id="roulette-email" placeholder="TU GMAIL PARA GIRAR" required class="w-full border-2 border-black p-3 text-xs font-black uppercase focus:outline-none mb-3 text-black">
+                <button onclick="spinWheel()" class="w-full bg-black text-white py-3 font-black uppercase tracking-widest text-xs">GIRAR AHORA</button>
+            </div>
+            <div id="roulette-result" class="hidden text-center text-black">
+                <p class="font-black text-xl uppercase mb-0" id="prize-text"></p>
+                <button onclick="closeRoulette()" class="mt-4 bg-black text-white px-8 py-3 text-[10px] font-black uppercase tracking-widest">¡DE UNA!</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="overflow-hidden bg-bolt-black text-white text-[10px] md:text-[11px] font-bold tracking-[0.2em] py-2">
+        <div class="animate-marquee">
+            ENVÍO GRATIS DESDE $100.000 // 5% OFF EFECTIVO // BOLT DRIP® // ENVÍO GRATIS DESDE $100.000 //
+        </div>
+    </div>
+
+    <header class="bg-bolt-black text-white sticky top-0 z-40 border-b border-white/10 shadow-sm px-4">
+        <nav class="flex justify-between items-center py-3 max-w-7xl mx-auto">
+            <div class="flex items-center w-1/3">
+                <i class="ph ph-list text-3xl cursor-pointer hover:text-gray-400 transition" onclick="toggleMainMenu()"></i>
+            </div>
+            <div class="w-1/3 flex justify-center text-center">
+                <img src="bolt.png" alt="Bolt Logo" class="h-20 md:h-28 w-auto object-contain cursor-pointer transition duration-300 hover:scale-110" onclick="filterProducts('all')">
+            </div>
+            <div class="flex items-center w-1/3 justify-end gap-4">
+                <button onclick="openOutfitBuilder()" class="hidden md:block border-2 border-white px-4 py-1 text-[10px] font-black uppercase hover:bg-white hover:text-black transition">Armá tu Outfit</button>
+                <div class="relative cursor-pointer" onclick="toggleCart()">
+                    <i class="ph ph-shopping-bag text-3xl"></i>
+                    <span id="cart-count" class="absolute -top-1 -right-2 bg-white text-bolt-black text-[10px] rounded-full w-5 h-5 flex items-center justify-center font-bold">0</span>
+                </div>
+            </div>
+        </nav>
+        <div class="md:hidden flex justify-center pb-2">
+             <button onclick="openOutfitBuilder()" class="border-2 border-white px-6 py-1 text-[10px] font-black uppercase hover:bg-white hover:text-black transition">Armá tu Outfit</button>
+        </div>
+    </header>
+
+    <div id="main-menu" class="fixed inset-y-0 left-0 w-full md:w-[400px] bg-white z-[60] transform -translate-x-full transition-transform duration-300 flex flex-col shadow-2xl">
+        <div class="p-6 flex justify-between items-center border-b border-black/10 bg-gray-50 text-black">
+            <span class="text-xl font-black uppercase tracking-tighter mb-0">MENÚ</span>
+            <i class="ph ph-x text-3xl cursor-pointer" onclick="toggleMainMenu()"></i>
+        </div>
+        <nav class="flex-1 overflow-y-auto p-6 text-black">
+            <ul class="flex flex-col space-y-6 text-xl font-black uppercase tracking-widest pl-0">
+                <li onclick="filterProducts('all'); toggleMainMenu()" class="cursor-pointer border-b pb-2">SHOP ALL</li>
+                <li>
+                    <div class="flex justify-between items-center cursor-pointer" onclick="toggleSubMenu('side-camisetas', 'icon-c')">
+                        CAMISETAS <i id="icon-c" class="bi bi-chevron-down"></i>
+                    </div>
+                    <ul id="side-camisetas" class="hidden flex-col space-y-4 mt-4 pl-4 text-base text-gray-500 font-bold">
+                        <li onclick="filterProducts('oversize'); toggleMainMenu()">OVERSIZE</li>
+                        <li onclick="filterProducts('boxy'); toggleMainMenu()">BOXY TEES</li>
+                    </ul>
+                </li>
+                <li>
+                    <div class="flex justify-between items-center cursor-pointer" onclick="toggleSubMenu('side-pantalones', 'icon-p')">
+                        PANTALONES <i id="icon-p" class="bi bi-chevron-down"></i>
+                    </div>
+                    <ul id="side-pantalones" class="hidden flex-col space-y-4 mt-4 pl-4 text-base text-gray-500 font-bold">
+                        <li onclick="filterProducts('baggy'); toggleMainMenu()">JEANS BAGGY</li>
+                        <li onclick="filterProducts('bermudas'); toggleMainMenu()">BERMUDAS</li>
+                    </ul>
+                </li>
+                <li onclick="filterProducts('gorras'); toggleMainMenu()" class="cursor-pointer">ACCESORIOS</li>
+            </ul>
+        </nav>
+    </div>
+    <div id="main-menu-overlay" class="fixed inset-0 bg-black/60 z-[55] hidden opacity-0 transition-opacity duration-300" onclick="toggleMainMenu()"></div>
+
+    <div id="boltCarousel" class="carousel slide z-0" data-bs-ride="carousel">
+        <div class="carousel-inner">
+            <div class="carousel-item active"><img src="https://images.unsplash.com/photo-1617114919297-3c8ddb01f599?q=80&w=1920&auto=format&fit=crop" class="d-block w-100" alt="C1"></div>
+            <div class="carousel-item"><img src="https://images.unsplash.com/photo-1503341455253-b2e723bb3dbb?q=80&w=1920&auto=format&fit=crop" class="d-block w-100" alt="C2"></div>
+        </div>
+    </div>
+
+    <main class="max-w-7xl mx-auto px-4 py-12 w-full flex-1">
+        <div class="flex flex-col mb-8 border-b border-black/10 pb-4">
+            <h2 class="text-xl md:text-2xl font-black uppercase tracking-widest mb-4 flex items-center gap-2 cursor-pointer" onclick="toggleSubMenu('inline-filter-menu', 'icon-filter')">
+                FILTRAR <i id="icon-filter" class="bi bi-filter text-3xl transition-transform duration-300"></i>
+            </h2>
+            <div id="inline-filter-menu" class="hidden flex-wrap gap-3">
+                <button onclick="filterProducts('all')" class="text-[10px] font-black uppercase bg-bolt-black text-white px-4 py-2 border border-bolt-black">Todos</button>
+                <button onclick="filterProducts('boxy')" class="text-[10px] font-black uppercase bg-white text-bolt-black px-4 py-2 border border-black/20">Boxy</button>
+                <button onclick="filterProducts('oversize')" class="text-[10px] font-black uppercase bg-white text-bolt-black px-4 py-2 border border-black/20">Oversize</button>
+                <button onclick="filterProducts('baggy')" class="text-[10px] font-black uppercase bg-white text-bolt-black px-4 py-2 border border-black/20">Baggy</button>
+                <button onclick="filterProducts('gorras')" class="text-[10px] font-black uppercase bg-white text-bolt-black px-4 py-2 border border-black/20">Gorras</button>
+            </div>
+        </div>
+        
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-8 pb-10" id="product-grid">
+            <div class="group flex flex-col product-item relative" data-category="boxy">
+                <span class="absolute top-2 left-2 z-10 badge bg-danger uppercase font-black text-[8px] rounded-0">10% OFF</span>
+                <div class="bg-gray-100 aspect-[4/5] mb-3 flex items-center justify-center border border-black/5 product-placeholder">
+                    <span class="text-[10px] uppercase font-black text-gray-400">BOXY WASHED BLACK</span>
+                </div>
+                <h3 class="text-[11px] font-black uppercase tracking-wider mb-0">Boxy Tee Washed</h3>
+                <p class="text-[10px] text-gray-500 font-bold mt-1 mb-3">$28.000</p>
+                <button onclick="addToCart('Boxy Tee Washed', 28000)" class="w-full border border-bolt-black py-2 text-[10px] font-black uppercase hover:bg-black hover:text-white transition bg-transparent text-bolt-black">+ Agregar</button>
+            </div>
+
+            <div class="group flex flex-col product-item relative" data-category="oversize">
+                <span class="absolute top-2 left-2 z-10 badge bg-dark uppercase font-black text-[8px] rounded-0">NUEVO</span>
+                <div class="bg-gray-100 aspect-[4/5] mb-3 flex items-center justify-center product-placeholder">
+                    <span class="text-[10px] uppercase font-black text-gray-400">ESSENTIAL HOODIE</span>
+                </div>
+                <h3 class="text-[11px] font-black uppercase mb-0">Hoodie Bone</h3>
+                <p class="text-[10px] text-gray-500 font-bold mt-1 mb-3">$45.000</p>
+                <button onclick="addToCart('Hoodie Bone', 45000)" class="w-full border border-bolt-black py-2 text-[10px] font-black uppercase hover:bg-black hover:text-white transition bg-transparent text-bolt-black">+ Agregar</button>
+            </div>
+
+            <div class="group flex flex-col product-item" data-category="baggy">
+                <div class="bg-gray-100 aspect-[4/5] mb-3 flex items-center justify-center product-placeholder">
+                    <span class="text-[10px] uppercase font-black text-gray-400">90s BAGGY JEAN</span>
+                </div>
+                <h3 class="text-[11px] font-black uppercase mb-0">Jean 90s Blue</h3>
+                <p class="text-[10px] text-gray-500 font-bold mt-1 mb-3">$65.000</p>
+                <button onclick="addToCart('Jean 90s Blue', 65000)" class="w-full border border-bolt-black py-2 text-[10px] font-black uppercase hover:bg-black hover:text-white transition bg-transparent text-bolt-black">+ Agregar</button>
+            </div>
+
+            <div class="group flex flex-col product-item" data-category="gorras">
+                <div class="bg-gray-100 aspect-[4/5] mb-3 flex items-center justify-center product-placeholder">
+                    <span class="text-[10px] uppercase font-black text-gray-400">TRUCKER CAP</span>
+                </div>
+                <h3 class="text-[11px] font-black uppercase mb-0">Gorra Trucker</h3>
+                <p class="text-[10px] text-gray-500 font-bold mt-1 mb-3">$22.000</p>
+                <button onclick="addToCart('Gorra Trucker', 22000)" class="w-full border border-bolt-black py-2 text-[10px] font-black uppercase hover:bg-black hover:text-white transition bg-transparent text-bolt-black">+ Agregar</button>
+            </div>
+        </div>
+    </main>
+
+    <footer class="bg-white border-t border-black/10 pt-16 pb-8 mt-auto">
+        <div class="max-w-7xl mx-auto px-6 grid grid-cols-1 md:grid-cols-4 gap-12 text-center md:text-left text-black">
+            <div>
+                <span class="text-2xl font-black uppercase tracking-tighter">Bolt drip®</span>
+                <p class="mt-4 text-[10px] text-gray-400 uppercase font-black tracking-widest leading-loose">Diseño independiente hecho por y para tucumanos. Desde Tafí Viejo.</p>
+                <div class="flex justify-center md:justify-start gap-4 mt-4 text-black text-lg">
+                    <a href="#"><i class="ph ph-instagram-logo"></i></a>
+                    <a href="#"><i class="ph ph-tiktok-logo"></i></a>
+                </div>
+            </div>
+            <div>
+                <h4 class="font-black text-xs uppercase tracking-[0.2em] mb-4">Logística</h4>
+                <ul class="space-y-3 text-[10px] font-bold text-gray-500 uppercase pl-0">
+                    <li class="list-none"><i class="ph ph-truck me-2"></i> Envío Express (SMT y YB)</li>
+                    <li class="list-none"><i class="ph ph-package me-2"></i> Pick Up: Tafí Viejo</li>
+                    <li class="list-none"><i class="ph ph-map-pin me-2"></i> Envíos a todo Tucumán</li>
+                </ul>
+            </div>
+            <div class="flex flex-col">
+                <h4 class="font-black text-xs uppercase tracking-[0.2em] mb-4">Stay in Drip</h4>
+                <p class="text-[10px] text-gray-500 uppercase mb-4 font-bold">Sumate para drops exclusivos.</p>
+                <form action="https://formspree.io/f/xbdabkag" method="POST" class="flex border-b-2 border-black pb-2 text-black">
+                    <input type="email" name="email" placeholder="TU EMAIL AQUÍ" required class="bg-transparent border-0 text-[10px] font-black uppercase w-full focus:outline-none">
+                    <button type="submit" class="text-xs font-black uppercase hover:text-gray-500">Unirse</button>
+                </form>
+            </div>
+            <div>
+                <h4 class="font-black text-xs uppercase tracking-[0.2em] mb-4">Soporte</h4>
+                <ul class="space-y-3 text-[10px] font-bold text-gray-500 uppercase pl-0">
+                    <li class="list-none"><button onclick="openLegalModal('cambios')" class="bg-transparent border-0 p-0 text-inherit hover:text-black uppercase text-left">Cambios</button></li>
+                    <li class="list-none"><button onclick="openLegalModal('envios')" class="bg-transparent border-0 p-0 text-inherit hover:text-black uppercase text-left">Envíos</button></li>
+                    <li class="list-none"><button onclick="openLegalModal('terminos')" class="bg-transparent border-0 p-0 text-inherit hover:text-black uppercase text-left">Términos</button></li>
+                </ul>
+            </div>
+        </div>
+        <div class="max-w-7xl mx-auto px-6 mt-16 pt-8 border-t border-black/5 flex flex-col md:flex-row justify-between items-center text-[9px] font-black uppercase text-gray-300 tracking-widest gap-6">
+            <div>&copy; 2026 BOLT DRIP® STORE. TAFÍ VIEJO - TUCUMÁN.</div>
+            <div class="flex gap-4 text-xl opacity-30 text-black">
+                <i class="ph ph-credit-card"></i> <i class="ph ph-bank"></i> <i class="ph ph-money"></i>
+            </div>
+        </div>
+    </footer>
+
+    <div id="cart-sidebar" class="fixed inset-y-0 right-0 w-full md:w-[400px] bg-white border-l border-black/10 shadow-2xl transform translate-x-full transition-transform duration-300 z-[80] flex flex-col text-black">
+        <div class="p-6 border-b border-black/10 flex justify-between items-center bg-gray-50">
+            <h2 class="text-xl font-black uppercase mb-0 tracking-tighter">CARRITO</h2>
+            <i class="ph ph-x text-2xl cursor-pointer" onclick="toggleCart()"></i>
+        </div>
+        <div id="cart-items" class="flex-1 overflow-y-auto p-6 space-y-4 no-scrollbar"></div>
+        <div class="p-6 border-t border-black/10 bg-gray-50">
+            <div id="active-prize-container" class="hidden justify-between items-center mb-4 p-2 bg-green-50 border border-green-200">
+                <span class="text-[9px] font-black uppercase text-green-700">Premio Activado</span>
+                <span id="active-prize-text" class="text-[9px] font-black uppercase text-green-700"></span>
+            </div>
+            <div class="flex justify-between items-center mb-6">
+                <span class="font-black text-sm uppercase">Total</span>
+                <span id="cart-total">$0</span>
+            </div>
+            <button onclick="checkoutWhatsApp()" class="w-full border border-bolt-black bg-white text-bolt-black py-4 text-xs font-black uppercase hover:bg-bolt-black hover:text-white transition duration-300 flex justify-center items-center gap-2">
+                <i class="bi bi-whatsapp text-xl"></i> Confirmar Pedido
+            </button>
+        </div>
+    </div>
+    <div id="cart-overlay" class="fixed inset-0 bg-black/60 z-40 hidden opacity-0 transition-opacity duration-300" onclick="toggleCart()"></div>
+
+    <div id="legal-modal" class="fixed inset-0 bg-black/60 z-[110] hidden flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+        <div class="bg-white border border-black/10 w-full max-w-lg p-6 md:p-8 relative shadow-2xl text-black">
+            <button onclick="closeLegalModal()" class="absolute top-4 right-4 text-gray-500 hover:text-bolt-black"><i class="ph ph-x text-2xl"></i></button>
+            <h3 id="modal-title" class="text-lg font-black uppercase tracking-widest mb-4 border-b border-black/10 pb-2"></h3>
+            <div id="modal-content" class="text-xs text-gray-600 leading-relaxed space-y-4"></div>
+        </div>
+    </div>
+
+    <a href="https://wa.me/5493815796886" target="_blank" class="fixed bottom-6 right-6 bg-[#25D366] text-white w-14 h-14 rounded-full shadow-xl flex items-center justify-center z-50 transition hover:scale-110">
+        <i class="bi bi-whatsapp text-3xl"></i>
+    </a>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        // --- DATA DE PRODUCTOS ---
+        const productsDB = [
+            { name: "Boxy Tee Washed Black", price: 28000, cat: "remera" },
+            { name: "Hoodie Bone", price: 45000, cat: "remera" },
+            { name: "Jean 90s Blue", price: 65000, cat: "pantalon" },
+            { name: "Gorra Trucker", price: 22000, cat: "accesorio" }
+        ];
+
+        let cart = [];
+        let currentPrize = "";
+        let selectedOutfit = { remera: null, pantalon: null, accesorio: null };
+        let currentOutfitStep = 1;
+        const WHATSAPP_NUMBER = "5493815796886";
+
+        const legalTexts = {
+            cambios: { title: "Cambios", content: "<p>Tenés 15 días. Ropa sin lavar. Envío a cargo del cliente.</p>" },
+            envios: { title: "Envíos", content: "<p>SMT y Yerba Buena en el día. Tafí Viejo retiro gratis.</p>" },
+            terminos: { title: "Términos", content: "<p>Drops limitados. 1 hora para transferir o vuelve al stock.</p>" }
+        };
+
+        // --- OUTFIT BUILDER LOGIC ---
+        function openOutfitBuilder() {
+            document.getElementById('outfit-builder').classList.remove('hidden');
+            renderOutfitOptions();
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeOutfitBuilder() {
+            document.getElementById('outfit-builder').classList.add('hidden');
+            document.body.style.overflow = '';
+            restartOutfit();
+        }
+
+        function renderOutfitOptions() {
+            const remerasDiv = document.getElementById('outfit-remeras-list');
+            const pantalonesDiv = document.getElementById('outfit-pantalones-list');
+            const accesoriosDiv = document.getElementById('outfit-accesorios-list');
+
+            remerasDiv.innerHTML = productsDB.filter(p => p.cat === 'remera').map(p => `
+                <div class="border-2 border-gray-100 p-3 outfit-card cursor-pointer" onclick="selectOutfitItem('remera', '${p.name}', this)">
+                    <div class="aspect-square product-placeholder mb-2"></div>
+                    <p class="font-black text-[10px] uppercase">${p.name}</p>
+                </div>
+            `).join('');
+
+            pantalonesDiv.innerHTML = productsDB.filter(p => p.cat === 'pantalon').map(p => `
+                <div class="border-2 border-gray-100 p-3 outfit-card cursor-pointer" onclick="selectOutfitItem('pantalon', '${p.name}', this)">
+                    <div class="aspect-square product-placeholder mb-2"></div>
+                    <p class="font-black text-[10px] uppercase">${p.name}</p>
+                </div>
+            `).join('');
+
+            accesoriosDiv.innerHTML = productsDB.filter(p => p.cat === 'accesorio').map(p => `
+                <div class="border-2 border-gray-100 p-3 outfit-card cursor-pointer" onclick="selectOutfitItem('accesorio', '${p.name}', this)">
+                    <div class="aspect-square product-placeholder mb-2"></div>
+                    <p class="font-black text-[10px] uppercase">${p.name}</p>
+                </div>
+            `).join('');
+        }
+
+        function selectOutfitItem(type, name, el) {
+            const cards = el.parentElement.querySelectorAll('.outfit-card');
+            cards.forEach(c => c.classList.remove('outfit-card', 'selected'));
+            el.classList.add('outfit-card', 'selected');
+            selectedOutfit[type] = productsDB.find(p => p.name === name);
+            const btn = document.getElementById('outfit-next-btn');
+            btn.disabled = false;
+            btn.classList.remove('opacity-50', 'cursor-not-allowed');
+        }
+
+        function nextOutfitStep() {
+            document.getElementById(`outfit-step-${currentOutfitStep}`).classList.remove('active');
+            currentOutfitStep++;
+            document.getElementById(`outfit-step-${currentOutfitStep}`).classList.add('active');
+            document.getElementById('outfit-next-btn').disabled = true;
+            document.getElementById('outfit-next-btn').classList.add('opacity-50', 'cursor-not-allowed');
+
+            const titles = ["", "Elegí tu parte de arriba", "Ahora un pantalón", "Algún accesorio?", "Tu Outfit Final"];
+            document.getElementById('outfit-step-title').innerText = `Paso ${currentOutfitStep}: ${titles[currentOutfitStep]}`;
+
+            if (currentOutfitStep === 4) {
+                renderOutfitSummary();
+                document.getElementById('outfit-nav-container').classList.add('hidden');
+            }
+        }
+
+        function skipAccessory() {
+            selectedOutfit.accesorio = null;
+            nextOutfitStep();
+        }
+
+        function renderOutfitSummary() {
+            document.getElementById('outfit-summary').innerHTML = `
+                <p>⬆️ ${selectedOutfit.remera.name}</p>
+                <p>⬇️ ${selectedOutfit.pantalon.name}</p>
+                ${selectedOutfit.accesorio ? `<p>🧢 ${selectedOutfit.accesorio.name}</p>` : '<p class="text-gray-400">Sin Accesorio</p>'}
+            `;
+        }
+
+        function restartOutfit() {
+            currentOutfitStep = 1;
+            selectedOutfit = { remera: null, pantalon: null, accesorio: null };
+            document.querySelectorAll('.step-content').forEach(s => s.classList.remove('active'));
+            document.getElementById('outfit-step-1').classList.add('active');
+            document.getElementById('outfit-nav-container').classList.remove('hidden');
+            document.getElementById('outfit-step-title').innerText = "Paso 1: Elegí tu parte de arriba";
+        }
+
+        function finishOutfit() {
+            if(selectedOutfit.remera) addToCart(selectedOutfit.remera.name, selectedOutfit.remera.price);
+            if(selectedOutfit.pantalon) addToCart(selectedOutfit.pantalon.name, selectedOutfit.pantalon.price);
+            if(selectedOutfit.accesorio) addToCart(selectedOutfit.accesorio.name, selectedOutfit.accesorio.price);
+            closeOutfitBuilder();
+        }
+
+        // --- FILTRADO ---
+        function filterProducts(cat) {
+            document.querySelectorAll('.product-item').forEach(item => {
+                if (cat === 'all' || item.dataset.category === cat) item.classList.remove('hidden-product');
+                else item.classList.add('hidden-product');
+            });
+        }
+
+        // --- MENÚS ---
+        function toggleMainMenu() {
+            const menu = document.getElementById('main-menu');
+            const overlay = document.getElementById('main-menu-overlay');
+            menu.classList.toggle('-translate-x-full');
+            overlay.classList.toggle('hidden');
+            setTimeout(() => overlay.classList.toggle('opacity-0'), 10);
+            document.body.style.overflow = menu.classList.contains('-translate-x-full') ? '' : 'hidden';
+        }
+
+        function toggleSubMenu(id, iconId) {
+            const menu = document.getElementById(id);
+            const icon = document.getElementById(iconId);
+            menu.classList.toggle('hidden');
+            if(icon) icon.style.transform = menu.classList.contains('hidden') ? 'rotate(0deg)' : 'rotate(180deg)';
+        }
+
+        // --- RULETA ---
+        window.onload = () => {
+            setTimeout(() => {
+                if (!localStorage.getItem('bolt_timba_v1')) document.getElementById('roulette-modal').classList.remove('hidden');
+            }, 3000);
+        };
+        function closeRoulette() { document.getElementById('roulette-modal').classList.add('hidden'); localStorage.setItem('bolt_timba_v1', 'done'); }
+        function spinWheel() {
+            const email = document.getElementById('roulette-email').value;
+            if (!email.includes('@')) { alert("Email válido!"); return; }
+            const wheel = document.getElementById('wheel');
+            let rand = Math.random() * 100;
+            let deg, prize;
+            if (rand < 5) { deg = 3300; prize = "ENVÍO GRATIS"; } 
+            else if (rand < 55) { deg = 3060; prize = "5% OFF"; } 
+            else { deg = 3180; prize = "10% OFF"; }
+            wheel.style.transform = `rotate(${deg}deg)`;
+            document.getElementById('roulette-form').classList.add('hidden');
+            setTimeout(() => {
+                document.getElementById('roulette-result').classList.remove('hidden');
+                document.getElementById('prize-text').innerText = "¡GANASTE " + prize + "!";
+                currentPrize = prize;
+                document.getElementById('active-prize-container').classList.replace('hidden', 'flex');
+                document.getElementById('active-prize-text').innerText = prize;
+                fetch('https://formspree.io/f/xbdabkag', { method: 'POST', body: JSON.stringify({ email, prize }), headers: { 'Accept': 'application/json' }});
+            }, 4100);
+        }
+
+        // --- CARRITO ---
+        function toggleCart() {
+            const sidebar = document.getElementById('cart-sidebar');
+            const overlay = document.getElementById('cart-overlay');
+            sidebar.classList.toggle('translate-x-full');
+            overlay.classList.toggle('hidden');
+            setTimeout(() => overlay.classList.toggle('opacity-0'), 10);
+        }
+        function addToCart(name, price) {
+            cart.push({ name, price });
+            updateCart();
+            if (document.getElementById('cart-sidebar').classList.contains('translate-x-full')) toggleCart();
+        }
+        function updateCart() {
+            const container = document.getElementById('cart-items');
+            document.getElementById('cart-count').innerText = cart.length;
+            if (cart.length === 0) {
+                container.innerHTML = '<p class="text-xs font-black text-center mt-10 uppercase text-gray-400">Vacío</p>';
+                document.getElementById('cart-total').innerText = '$0';
+                return;
+            }
+            let sum = 0;
+            container.innerHTML = cart.map((item, i) => {
+                sum += item.price;
+                return `<div class="flex justify-between items-center bg-gray-50 p-3 border border-black/5 text-black">
+                    <div><p class="font-black text-[10px] mb-0 uppercase">${item.name}</p><p class="text-[10px] mb-0">$${item.price.toLocaleString()}</p></div>
+                    <i class="ph ph-trash text-red-500 cursor-pointer text-lg" onclick="removeFromCart(${i})"></i>
+                </div>`;
+            }).join('');
+            document.getElementById('cart-total').innerText = '$' + sum.toLocaleString();
+        }
+        function removeFromCart(i) { cart.splice(i, 1); updateCart(); }
+        function checkoutWhatsApp() {
+            if (cart.length === 0) return;
+            let text = `¡Hola Bolt Drip! Quiero pedir:%0A%0A`;
+            cart.forEach(item => text += `- ${item.name} ($${item.price})%0A`);
+            if(currentPrize) text += `%0A🎁 *PREMIO: ${currentPrize}*%0A`;
+            text += `%0A*TOTAL: ${document.getElementById('cart-total').innerText}*%0A%0APasa el alias ura.`;
+            window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${text}`, '_blank');
+            currentPrize = "";
+            document.getElementById('active-prize-container').classList.replace('flex', 'hidden');
+        }
+
+        // --- LEGALES ---
+        function openLegalModal(type) {
+            document.getElementById('modal-title').innerText = legalTexts[type].title;
+            document.getElementById('modal-content').innerHTML = legalTexts[type].content;
+            document.getElementById('legal-modal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('legal-modal').classList.remove('opacity-0'), 10);
+        }
+        function closeLegalModal() {
+            document.getElementById('legal-modal').classList.add('opacity-0');
+            setTimeout(() => document.getElementById('legal-modal').classList.add('hidden'), 300);
+        }
+    </script>
+</body>
+</html>
